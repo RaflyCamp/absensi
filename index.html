@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIMABSEN - Sistem Absensi UIM</title>
+  <style>
+    body { font-family: Poppins, sans-serif; margin:0; padding:0; background:#f5f5f5; }
+    header { background:#004AAD; color:white; padding:1rem; text-align:center; }
+    .container { max-width:1000px; margin:auto; padding:1rem; }
+    .card { background:white; padding:1rem; margin:1rem 0; border-radius:12px; box-shadow:0 2px 6px rgba(0,0,0,0.1);}
+    button { padding:10px 16px; margin:4px; border:none; border-radius:8px; cursor:pointer; font-weight:bold;}
+    .btn-primary { background:#004AAD; color:white;}
+    .btn-success { background:#4CAF50; color:white;}
+    .btn-danger { background:#f44336; color:white;}
+    .hidden { display:none;}
+    table { width:100%; border-collapse:collapse; margin-top:10px;}
+    table, th, td { border:1px solid #ddd; }
+    th, td { padding:8px; text-align:center;}
+    select, input { padding:6px; margin:4px 0; width:100%; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>SIMABSEN - Universitas Indonesia Membangun</h1>
+</header>
+
+<div class="container">
+  <!-- Login -->
+  <div id="loginPage" class="card">
+    <h2>Login</h2>
+    <input type="text" id="username" placeholder="Nama / NIM / NIP">
+    <input type="password" id="password" placeholder="Password">
+    <select id="role">
+      <option value="mahasiswa">Mahasiswa</option>
+      <option value="dosen">Dosen</option>
+      <option value="admin">Admin</option>
+    </select>
+    <button class="btn-primary" onclick="login()">Masuk</button>
+  </div>
+
+  <!-- Dashboard Mahasiswa -->
+  <div id="mahasiswaPage" class="card hidden">
+    <h2>Dashboard Mahasiswa</h2>
+    <p id="mhsNama"></p>
+    <button class="btn-success" onclick="absen('Masuk')">Absen Masuk</button>
+    <button class="btn-danger" onclick="absen('Pulang')">Absen Pulang</button>
+    <h3>Status Kehadiran Hari Ini</h3>
+    <p id="statusHariIni">Belum Absen</p>
+    <h3>Riwayat Absensi</h3>
+    <table id="riwayatTable">
+      <tr><th>Tanggal</th><th>Waktu</th><th>Status</th></tr>
+    </table>
+    <button onclick="logout()">Logout</button>
+  </div>
+
+  <!-- Dashboard Dosen -->
+  <div id="dosenPage" class="card hidden">
+    <h2>Dashboard Dosen</h2>
+    <p id="dsnNama"></p>
+    <h3>Daftar Mahasiswa Kelas</h3>
+    <table id="dosenTable">
+      <tr><th>Nama</th><th>Status</th></tr>
+    </table>
+    <button class="btn-primary" onclick="simpanAbsensiDosen()">Simpan Absensi</button>
+    <button onclick="logout()">Logout</button>
+  </div>
+
+  <!-- Dashboard Admin -->
+  <div id="adminPage" class="card hidden">
+    <h2>Dashboard Admin</h2>
+    <p id="admNama"></p>
+    <h3>Data Mahasiswa</h3>
+    <table id="adminTable">
+      <tr><th>Nama</th><th>Riwayat Terbaru</th></tr>
+    </table>
+    <h3>Statistik Kehadiran</h3>
+    <p id="statistik"></p>
+    <button onclick="logout()">Logout</button>
+  </div>
+</div>
+
+<script>
+  let currentUser = null;
+  let absensiData = JSON.parse(localStorage.getItem('absensiData')) || {};
+
+  function login(){
+    let username = document.getElementById('username').value;
+    let role = document.getElementById('role').value;
+
+    currentUser = { nama: username, role: role };
+    localStorage.setItem('currentUser', JSON.stringify(currentUser));
+
+    document.getElementById('loginPage').classList.add('hidden');
+    if(role === 'mahasiswa'){
+      document.getElementById('mahasiswaPage').classList.remove('hidden');
+      document.getElementById('mhsNama').innerText = "Halo, " + username;
+      loadRiwayat(username);
+    } else if(role === 'dosen'){
+      document.getElementById('dosenPage').classList.remove('hidden');
+      document.getElementById('dsnNama').innerText = "Halo, Dosen " + username;
+      loadDosenTable();
+    } else {
+      document.getElementById('adminPage').classList.remove('hidden');
+      document.getElementById('admNama').innerText = "Halo, Admin " + username;
+      loadAdminTable();
+    }
+  }
+
+  function absen(status){
+    let today = new Date();
+    let tanggal = today.toLocaleDateString();
+    let waktu = today.toLocaleTimeString();
+
+    if(!absensiData[currentUser.nama]) absensiData[currentUser.nama] = [];
+    absensiData[currentUser.nama].push({tanggal, waktu, status});
+    localStorage.setItem('absensiData', JSON.stringify(absensiData));
+
+    document.getElementById('statusHariIni').innerText = status + " (" + waktu + ")";
+    loadRiwayat(currentUser.nama);
+  }
+
+  function loadRiwayat(nama){
+    let table = document.getElementById('riwayatTable');
+    table.innerHTML = "<tr><th>Tanggal</th><th>Waktu</th><th>Status</th></tr>";
+    if(absensiData[nama]){
+      absensiData[nama].forEach(r=>{
+        table.innerHTML += `<tr><td>${r.tanggal}</td><td>${r.waktu}</td><td>${r.status}</td></tr>`;
+      });
+    }
+  }
+
+  function loadDosenTable(){
+    let table = document.getElementById('dosenTable');
+    table.innerHTML = "<tr><th>Nama</th><th>Status</th></tr>";
+    for(let nama in absensiData){
+      table.innerHTML += `<tr>
+        <td>${nama}</td>
+        <td>
+          <select id="status-${nama}">
+            <option>Hadir</option>
+            <option>Izin</option>
+            <option>Sakit</option>
+            <option>Alpha</option>
+          </select>
+        </td>
+      </tr>`;
+    }
+  }
+
+  function simpanAbsensiDosen(){
+    for(let nama in absensiData){
+      let status = document.getElementById("status-"+nama)?.value;
+      if(status){
+        absensiData[nama].push({tanggal: new Date().toLocaleDateString(), waktu: "-", status});
+      }
+    }
+    localStorage.setItem('absensiData', JSON.stringify(absensiData));
+    alert("Absensi berhasil disimpan oleh dosen!");
+  }
+
+  function loadAdminTable(){
+    let table = document.getElementById('adminTable');
+    table.innerHTML = "<tr><th>Nama</th><th>Riwayat Terbaru</th></tr>";
+    let hadir=0, izin=0, sakit=0, alpha=0;
+    for(let nama in absensiData){
+      let riwayat = absensiData[nama];
+      let last = riwayat[riwayat.length-1];
+      table.innerHTML += `<tr><td>${nama}</td><td>${last.status} (${last.tanggal})</td></tr>`;
+      if(last.status==="Hadir") hadir++;
+      if(last.status==="Izin") izin++;
+      if(last.status==="Sakit") sakit++;
+      if(last.status==="Alpha") alpha++;
+    }
+    document.getElementById('statistik').innerText = 
+      `Hadir: ${hadir}, Izin: ${izin}, Sakit: ${sakit}, Alpha: ${alpha}`;
+  }
+
+  function logout(){
+    currentUser = null;
+    localStorage.removeItem('currentUser');
+    document.querySelectorAll('.card').forEach(c=>c.classList.add('hidden'));
+    document.getElementById('loginPage').classList.remove('hidden');
+  }
+</script>
+</body>
+</html>
